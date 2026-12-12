@@ -36,8 +36,8 @@ fn env_vars_use_custom_prefix() {
         );
         assert_eq!(
             arg.is_hide_env_values_set(),
-            long_name == "private-key",
-            "only the private key env value should be hidden from --help"
+            matches!(long_name, "private-key" | "signer-endpoint"),
+            "private-key and signer-endpoint env values should be hidden from --help"
         );
     }
 }

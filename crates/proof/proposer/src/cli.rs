@@ -52,15 +52,15 @@ pub struct ProposerArgs {
     pub dry_run: bool,
 
     /// URL of the prover RPC endpoint.
-    #[arg(long = "prover-rpc", env = cli_env!("PROVER_RPC"))]
+    #[arg(long = "prover-rpc", env = cli_env!("PROVER_RPC"), hide_env_values = true)]
     pub prover_rpc: Url,
 
     /// URL of the L1 Ethereum RPC endpoint.
-    #[arg(long = "l1-eth-rpc", env = cli_env!("L1_ETH_RPC"))]
+    #[arg(long = "l1-eth-rpc", env = cli_env!("L1_ETH_RPC"), hide_env_values = true)]
     pub l1_eth_rpc: Url,
 
     /// URL of the L2 Ethereum RPC endpoint.
-    #[arg(long = "l2-eth-rpc", env = cli_env!("L2_ETH_RPC"))]
+    #[arg(long = "l2-eth-rpc", env = cli_env!("L2_ETH_RPC"), hide_env_values = true)]
     pub l2_eth_rpc: Url,
 
     /// Address of the `AnchorStateRegistry` contract on L1.
@@ -94,7 +94,7 @@ pub struct ProposerArgs {
     pub rpc_timeout: Duration,
 
     /// URL of the rollup RPC endpoint.
-    #[arg(long = "rollup-rpc", env = cli_env!("ROLLUP_RPC"))]
+    #[arg(long = "rollup-rpc", env = cli_env!("ROLLUP_RPC"), hide_env_values = true)]
     pub rollup_rpc: Url,
 
     /// Skip TLS certificate verification for L1, L2, and rollup RPC connections.
@@ -192,6 +192,8 @@ pub struct AdminArgs {
 
 #[cfg(test)]
 mod tests {
+    use clap::CommandFactory;
+
     use super::*;
 
     #[test]
@@ -311,6 +313,28 @@ mod tests {
             "key=sg",
         ] {
             assert!(!debug.contains(secret), "leaked secret {secret} in {debug}");
+        }
+    }
+
+    #[test]
+    fn test_rpc_and_signer_url_env_values_hidden_in_help() {
+        let cmd = Cli::command();
+        for long_name in [
+            "prover-rpc",
+            "l1-eth-rpc",
+            "l2-eth-rpc",
+            "rollup-rpc",
+            "private-key",
+            "signer-endpoint",
+        ] {
+            let arg = cmd
+                .get_arguments()
+                .find(|a| a.get_long() == Some(long_name))
+                .unwrap_or_else(|| panic!("{long_name} arg should exist"));
+            assert!(
+                arg.is_hide_env_values_set(),
+                "{long_name} should hide its env value from --help"
+            );
         }
     }
 }

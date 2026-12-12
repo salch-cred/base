@@ -1,6 +1,6 @@
 //! L2 RPC client implementation.
 
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use alloy_eips::BlockNumberOrTag;
 use alloy_primitives::{Address, B256};
@@ -40,7 +40,7 @@ impl ProofCacheKey {
 }
 
 /// Configuration for the L2 client.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct L2ClientConfig {
     /// RPC endpoint URL.
     pub endpoint: Url,
@@ -54,6 +54,19 @@ pub struct L2ClientConfig {
     pub skip_tls_verify: bool,
     /// Optional Prometheus metrics prefix for cache counters.
     pub metrics_prefix: Option<String>,
+}
+
+impl fmt::Debug for L2ClientConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("L2ClientConfig")
+            .field("endpoint", &self.endpoint.origin().ascii_serialization())
+            .field("timeout", &self.timeout)
+            .field("cache_size", &self.cache_size)
+            .field("retry_config", &self.retry_config)
+            .field("skip_tls_verify", &self.skip_tls_verify)
+            .field("metrics_prefix", &self.metrics_prefix)
+            .finish()
+    }
 }
 
 impl L2ClientConfig {
@@ -309,5 +322,21 @@ impl L2Provider for L2Client {
         self.headers_cache.insert(hash, block.header.clone()).await;
 
         Ok(block)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_l2_client_config_debug_redacts_endpoint() {
+        let url = Url::parse("https://user:pass@l2.example.com:9545/v2/secret-key?token=abc")
+            .expect("valid url");
+        let debug = format!("{:?}", L2ClientConfig::new(url));
+        assert!(debug.contains("https://l2.example.com:9545"), "missing origin in {debug}");
+        for secret in ["user", "pass", "secret-key", "token=abc"] {
+            assert!(!debug.contains(secret), "leaked {secret} in {debug}");
+        }
     }
 }

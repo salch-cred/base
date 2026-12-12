@@ -1,6 +1,6 @@
 //! Rollup RPC client implementation for Base rollup nodes.
 
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use alloy_eips::BlockNumberOrTag;
 use alloy_provider::RootProvider;
@@ -22,7 +22,7 @@ use super::{
 };
 
 /// Configuration for the rollup client.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RollupClientConfig {
     /// RPC endpoint URL.
     pub endpoint: Url,
@@ -34,6 +34,18 @@ pub struct RollupClientConfig {
     pub retry_config: RetryConfig,
     /// Skip TLS certificate verification.
     pub skip_tls_verify: bool,
+}
+
+impl fmt::Debug for RollupClientConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RollupClientConfig")
+            .field("endpoint", &self.endpoint.origin().ascii_serialization())
+            .field("timeout", &self.timeout)
+            .field("cache_size", &self.cache_size)
+            .field("retry_config", &self.retry_config)
+            .field("skip_tls_verify", &self.skip_tls_verify)
+            .finish()
+    }
 }
 
 impl RollupClientConfig {
@@ -202,5 +214,21 @@ impl RollupProvider for RollupClient {
         self.output_cache.insert(block_number, output).await;
 
         Ok(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_rollup_client_config_debug_redacts_endpoint() {
+        let url = Url::parse("https://user:pass@rollup.example.com:7545/v2/secret-key?token=abc")
+            .expect("valid url");
+        let debug = format!("{:?}", RollupClientConfig::new(url));
+        assert!(debug.contains("https://rollup.example.com:7545"), "missing origin in {debug}");
+        for secret in ["user", "pass", "secret-key", "token=abc"] {
+            assert!(!debug.contains(secret), "leaked {secret} in {debug}");
+        }
     }
 }
